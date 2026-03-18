@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Харчування</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --line:#d7dbe7; --text:#1f2937; --muted:#6b7280;
+      --accent:#2563eb; --warn:#b45309; --ok:#15803d; --bad:#b91c1c;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+    header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:12px;z-index:5}
+    main{max-width:1200px;margin:auto;padding:14px}
+    .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .tab-btn{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+    .tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .tab{display:none}
+    .tab.active{display:block}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+    .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+    .kpi{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fbfcff}
+    .kpi .label{font-size:12px;color:var(--muted)}
+    .kpi .value{font-size:24px;font-weight:700}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;align-items:start}
+    .food-grid{display:grid;grid-template-columns:minmax(0,2fr) 130px auto auto;gap:10px;align-items:end}
+    .fg{min-width:0}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,button{font:inherit}
+    input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+    button{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+    .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .danger{color:var(--bad)}
+    .small{font-size:12px;color:var(--muted)}
+    .status{font-weight:600;margin-top:10px}
+    .warn{color:var(--warn)}
+    .ok{color:var(--ok)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 6px;border-bottom:1px solid #eef1f7;font-size:14px}
+    th{font-size:12px;color:var(--muted);text-align:left}
+    .num{text-align:right}
+    .scroll{max-height:420px;overflow:auto;border:1px solid #eef1f7;border-radius:12px}
+    .suggest-wrap{position:relative}
+    .suggestions{display:none;position:absolute;left:0;right:0;top:100%;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;z-index:20}
+    .suggestion{padding:10px 12px;border-bottom:1px solid #eef1f7;cursor:pointer}
+    .suggestion:hover{background:#f8fafc}
+    .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.38);align-items:center;justify-content:center;padding:14px;z-index:30}
+    .modal{background:#fff;width:min(1000px,100%);max-height:90vh;overflow:auto;border-radius:18px;padding:16px}
+    canvas{width:100%;height:290px;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
+    @media(max-width:900px){
+      .grid2,.kpis,.form-grid{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:820px){
+      .food-grid{grid-template-columns:1fr 130px}
+    }
+    @media(max-width:640px){
+      .grid2,.kpis,.form-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h2 style="margin:0 12px 0 0">Локальна програма харчування</h2>
+    <div class="fg" style="width:160px">
+      <label>Дата</label>
+      <input id="currentDate" type="date">
+    </div>
+    <button id="todayBtn">Сьогодні</button>
+    <button id="refreshBtn">Оновити</button>
+    <div class="small">Дані кожного користувача зберігаються окремо у його браузері</div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="home">Головна</button>
+    <button class="tab-btn" data-tab="food">Раціон</button>
+    <button class="tab-btn" data-tab="steps">Кроки</button>
+    <button class="tab-btn" data-tab="weight">Вага</button>
+    <button class="tab-btn" data-tab="settings">Налаштування</button>
+  </div>
+
+  <section id="home" class="tab active">
+    <div class="card">
+      <div class="kpis">
+        <div class="kpi"><div class="label">Калорії</div><div class="value" id="hkcal">0</div></div>
+        <div class="kpi"><div class="label">Білки, г</div><div class="value" id="hpro">0</div></div>
+        <div class="kpi"><div class="label">Жири, г</div><div class="value" id="hfat">0</div></div>
+        <div class="kpi"><div class="label">Вуглеводи, г</div><div class="value" id="hcarb">0</div></div>
+        <div class="kpi"><div class="label">Залишилось ккал</div><div class="value" id="hrem">0</div></div>
+      </div>
+      <div class="status" id="calorieStatus"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">Групи за день</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>Група</th><th class="num">Використано</th><th class="num">Ліміт</th><th>Стан</th></tr>
+            </thead>
+            <tbody id="groupBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Попередження</h3>
+        <div id="warningBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="food" class="tab">
+    <div class="card">
+      <div class="food-grid">
+        <div class="fg suggest-wrap">
+          <label>Продукт</label>
+          <input id="foodName" autocomplete="off" placeholder="Почни писати назву продукту">
+          <div id="suggestions" class="suggestions"></div>
+        </div>
+
+        <div class="fg">
+          <label>Грами</label>
+          <input id="foodGrams" type="number" value="100">
+        </div>
+
+        <button id="addFoodBtn" class="primary">Додати</button>
+        <button id="openProductsBtn">База продуктів</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="kpis">
+        <div class="kpi"><div class="label">Калорії</div><div class="value" id="fkcal">0</div></div>
+        <div class="kpi"><div class="label">Білки, г</div><div class="value" id="fpro">0</div></div>
+        <div class="kpi"><div class="label">Жири, г</div><div class="value" id="ffat">0</div></div>
+        <div class="kpi"><div class="label">Вуглеводи, г</div><div class="value" id="fcarb">0</div></div>
+        <div class="kpi"><div class="label">Залишилось ккал</div><div class="value" id="frem">0</div></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">Що з'їдено за день</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Час</th><th>Продукт</th><th class="num">г</th><th class="num">ккал</th>
+                <th class="num">Б</th><th class="num">Ж</th><th class="num">В</th><th>Група</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="eatenBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Ще можна</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>Продукт</th><th>Група</th><th class="num">По групі, г</th><th class="num">По ккал, г</th></tr>
+            </thead>
+            <tbody id="remainingBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="steps" class="tab">
+    <div class="card">
+      <div class="row">
+        <div class="fg" style="width:180px">
+          <label>Кроки за вибрану дату</label>
+          <input id="stepsInput" type="number">
+        </div>
+        <button id="saveStepsBtn" class="primary">Зберегти</button>
+        <button id="deleteStepsBtn" class="danger">Видалити дату</button>
+      </div>
+      <div class="status" id="stepsStatus"></div>
+    </div>
+
+    <div class="card">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Дата</th><th class="num">Кроки</th></tr></thead>
+          <tbody id="stepsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="weight" class="tab">
+    <div class="card">
+      <div class="row">
+        <div class="fg" style="width:180px">
+          <label>Вага, кг</label>
+          <input id="weightInput" type="number" step="0.1">
+        </div>
+        <button id="saveWeightBtn" class="primary">Зберегти</button>
+        <button id="deleteWeightBtn" class="danger">Видалити дату</button>
+      </div>
+      <div class="status" id="weightSummary"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Графік ваги</h3>
+      <canvas id="weightChart" width="900" height="300"></canvas>
+      <div class="status" id="weightTrend"></div>
+    </div>
+
+    <div class="card">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Дата</th><th class="num">Вага</th></tr></thead>
+          <tbody id="weightBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="settings" class="tab">
+    <div class="card">
+      <div class="form-grid">
+        <div class="fg"><label>Вік</label><input id="age" type="number"></div>
+        <div class="fg"><label>Режим</label><select id="goalMode"><option value="lose">Схуднення</option><option value="maintain">Підтримання ваги</option></select></div>
+
+        <div class="fg"><label>Зріст, см</label><input id="height" type="number"></div>
+        <div class="fg"><label>Цільова вага, кг</label><input id="goalWeight" type="number" step="0.1"></div>
+
+        <div class="fg"><label>Вага стартова, кг</label><input id="startWeight" type="number" step="0.1"></div>
+        <div class="fg"><label>Калорії ціль</label><input id="calorieTarget" type="number"></div>
+
+        <div class="fg"><label>Стать</label><select id="sex"><option value="female">Жіноча</option><option value="male">Чоловіча</option></select></div>
+        <div class="fg"><label>Мінімум жирів, г</label><input id="fatMin" type="number"></div>
+
+        <div class="fg"><label>Рівень активності</label><select id="activity"><option value="1.2">Низька</option><option value="1.375">Помірна</option><option value="1.55">Середня</option><option value="1.725">Висока</option></select></div>
+        <div class="fg"><label>Мінімум білка, г</label><input id="proteinMin" type="number"></div>
+
+        <div class="fg"><label>Ціль кроків</label><input id="stepsGoal" type="number"></div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button id="autoCalcBtn">Порахувати автоматично</button>
+        <button id="saveSettingsBtn" class="primary">Зберегти налаштування</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="productsModalBg" class="modal-bg">
+  <div class="modal">
+    <div class="row">
+      <h3 style="margin:0">База продуктів</h3>
+      <button id="closeProductsBtn" style="margin-left:auto">Закрити</button>
+    </div>
+
+    <div class="row" style="margin:12px 0">
+      <button id="openAddProductBtn" class="primary">+ Додати продукт</button>
+      <button id="exportProductsBtn">Експорт products.json</button>
+      <input id="importProductsInput" type="file" accept=".json" style="display:none">
+      <button id="importProductsBtn">Імпорт products.json</button>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Продукт</th><th>Група</th><th class="num">Ккал</th><th class="num">Б</th><th class="num">Ж</th><th class="num">В</th></tr></thead>
+        <tbody id="productsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="addProductModalBg" class="modal-bg">
+  <div class="modal" style="max-width:680px">
+    <div class="row">
+      <h3 style="margin:0">Додати продукт</h3>
+      <button id="closeAddProductBtn" style="margin-left:auto">Закрити</button>
+    </div>
+
+    <div class="form-grid" style="margin-top:12px">
+      <div class="fg"><label>Назва</label><input id="newName"></div>
+      <div class="fg"><label>Білки на 100 г</label><input id="newProtein" type="number" step="0.1"></div>
+
+      <div class="fg"><label>Група</label>
+        <select id="newGroup">
+          <option>Крохмалі</option><option>Білки</option><option>Овочі</option>
+          <option>Жири</option><option>Молочні</option><option>Фрукти</option><option>Смаколики</option>
+        </select>
+      </div>
+      <div class="fg"><label>Жири на 100 г</label><input id="newFat" type="number" step="0.1"></div>
+
+      <div class="fg"><label>Ккал на 100 г</label><input id="newKcal" type="number" step="0.1"></div>
+      <div class="fg"><label>Вуглеводи на 100 г</label><input id="newCarb" type="number" step="0.1"></div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button id="saveNewProductBtn" class="primary">Зберегти</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "food_site_v3";
+const LIMITS = {
+  "Крохмалі": {limit:280, unit:"kcal"},
+  "Білки": {limit:440, unit:"kcal"},
+  "Овочі": {limit:120, unit:"kcal"},
+  "Жири": {limit:20, unit:"fat_g"},
+  "Молочні": {limit:250, unit:"kcal"},
+  "Фрукти": {limit:230, unit:"kcal"},
+  "Смаколики": {limit:200, unit:"kcal"}
+};
+const DEFAULTS = {
+  age:35, height:165, startWeight:70, sex:"female", activity:1.375,
+  goalMode:"lose", goalWeight:60, calorieTarget:1600, fatMin:50, proteinMin:80, stepsGoal:7000
+};
+
+let state = null;
+let products = [];
+let currentDate = new Date().toISOString().slice(0,10);
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const n = (v,d=0) => { v=parseFloat(v); return Number.isFinite(v) ? v : d; };
+const r1 = v => Math.round((v + Number.EPSILON) * 10) / 10;
+
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+async function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  state = raw ? JSON.parse(raw) : {
+    config:{...DEFAULTS},
+    food_entries:[],
+    steps:{},
+    weights:[],
+    custom_products:[]
+  };
+  state.config = {...DEFAULTS, ...(state.config || {})};
+  state.food_entries = Array.isArray(state.food_entries) ? state.food_entries : [];
+  state.steps = state.steps || {};
+  state.weights = Array.isArray(state.weights) ? state.weights : [];
+  state.custom_products = Array.isArray(state.custom_products) ? state.custom_products : [];
+
+  try{
+    const resp = await fetch("./products.json", {cache:"no-store"});
+    products = await resp.json();
+  }catch{
+    products = [];
+  }
+  products = [...products, ...state.custom_products];
+}
+
+function allProducts(){ return products; }
+function entriesForDate(date){ return state.food_entries.filter(x => x.date === date); }
+
+function dayTotals(date){
+  const totals = {kcal:0, protein:0, fat:0, carb:0};
+  const groupUsed = {};
+  entriesForDate(date).forEach(e => {
+    totals.kcal += e.kcal;
+    totals.protein += e.protein;
+    totals.fat += e.fat;
+    totals.carb += e.carb;
+    const gl = LIMITS[e.group];
+    if(gl){
+      groupUsed[e.group] = (groupUsed[e.group] || 0) + (gl.unit === "fat_g" ? e.fat : e.kcal);
+    }
+  });
+  return {totals, groupUsed};
+}
+
+function setTab(id){
+  $$(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+  $$(".tab").forEach(t => t.classList.toggle("active", t.id === id));
+}
+
+function calorieStatusText(remain){
+  if(remain <= 150) return "Можна вже зупинятись";
+  if(remain <= 350) return "Можна легко добрати";
+  return "На вечір залишилось багато калорій";
+}
+
+function warningHtml(date){
+  const {totals} = dayTotals(date);
+  const c = state.config;
+  const arr = [];
+
+  if(totals.kcal < Math.max(1200, c.calorieTarget - 450)){
+    arr.push(`<div class="warn">⚠ Калорії: ${Math.round(totals.kcal)} / ${c.calorieTarget}</div>`);
+  }
+  if(totals.protein < c.proteinMin){
+    arr.push(`<div class="warn">⚠ Білок: ${r1(totals.protein)} / ${c.proteinMin} г</div>`);
+  }
+  if(totals.fat < c.fatMin){
+    arr.push(`<div class="warn">⚠ Жири: ${r1(totals.fat)} / ${c.fatMin} г</div>`);
+  }
+
+  return arr.length ? arr.join("") : `<div class="ok">✔ Критичних перекосів не видно</div>`;
+}
+
+function refreshHome(){
+  const {totals, groupUsed} = dayTotals(currentDate);
+  const remain = Math.max(0, state.config.calorieTarget - totals.kcal);
+
+  $("#hkcal").textContent = Math.round(totals.kcal);
+  $("#hpro").textContent = r1(totals.protein);
+  $("#hfat").textContent = r1(totals.fat);
+  $("#hcarb").textContent = r1(totals.carb);
+  $("#hrem").textContent = Math.round(remain);
+  $("#calorieStatus").textContent = calorieStatusText(remain);
+
+  $("#groupBody").innerHTML = Object.entries(LIMITS).map(([g,i]) => {
+    const used = groupUsed[g] || 0;
+    const unitText = i.unit === "fat_g" ? "г жиру" : "ккал";
+    const status = used > i.limit ? "Перебір" : used >= i.limit * 0.8 ? "Близько" : "OK";
+    return `<tr>
+      <td>${g}</td>
+      <td class="num">${r1(used)} ${unitText}</td>
+      <td class="num">${i.limit} ${unitText}</td>
+      <td>${status}</td>
+    </tr>`;
+  }).join("");
+
+  $("#warningBox").innerHTML = warningHtml(currentDate);
+}
+
+function buildSuggestions(){
+  const q = $("#foodName").value.trim().toLowerCase();
+  const box = $("#suggestions");
+  box.innerHTML = "";
+  if(!q){ box.style.display = "none"; return; }
+
+  const matches = allProducts().filter(p => p.name.toLowerCase().includes(q)).slice(0, 12);
+  if(!matches.length){ box.style.display = "none"; return; }
+
+  matches.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "suggestion";
+    div.textContent = `${p.name} · ${p.group}`;
+    div.onclick = () => {
+      $("#foodName").value = p.name;
+      box.style.display = "none";
+      $("#foodGrams").focus();
+    };
+    box.appendChild(div);
+  });
+  box.style.display = "block";
+}
+
+function addFood(){
+  const name = $("#foodName").value.trim();
+  const grams = n($("#foodGrams").value, 0);
+  const p = allProducts().find(x => x.name === name);
+  if(!p) return alert("Оберіть продукт зі списку.");
+  if(grams <= 0) return alert("Введіть коректні грами.");
+
+  const k = grams / 100;
+  state.food_entries.push({
+    id: String(Date.now()) + Math.random().toString(16).slice(2),
+    date: currentDate,
+    time: new Date().toLocaleTimeString("uk-UA", {hour:"2-digit", minute:"2-digit"}),
+    product: p.name,
+    group: p.group,
+    grams,
+    kcal: r1(p.kcal * k),
+    protein: r1(p.protein * k),
+    fat: r1(p.fat * k),
+    carb: r1(p.carb * k)
+  });
+  saveState();
+  $("#foodName").value = "";
+  $("#foodGrams").value = "100";
+  $("#suggestions").style.display = "none";
+  refreshAll();
+}
+
+function deleteFood(id){
+  state.food_entries = state.food_entries.filter(x => x.id !== id);
+  saveState();
+  refreshAll();
+}
+window.deleteFood = deleteFood;
+
+function refreshFood(){
+  const {totals, groupUsed} = dayTotals(currentDate);
+  const remain = Math.max(0, state.config.calorieTarget - totals.kcal);
+
+  $("#fkcal").textContent = Math.round(totals.kcal);
+  $("#fpro").textContent = r1(totals.protein);
+  $("#ffat").textContent = r1(totals.fat);
+  $("#fcarb").textContent = r1(totals.carb);
+  $("#frem").textContent = Math.round(remain);
+
+  $("#eatenBody").innerHTML = entriesForDate(currentDate).slice().reverse().map(e => `
+    <tr>
+      <td>${e.time}</td>
+      <td>${e.product}</td>
+      <td class="num">${e.grams}</td>
+      <td class="num">${Math.round(e.kcal)}</td>
+      <td class="num">${e.protein}</td>
+      <td class="num">${e.fat}</td>
+      <td class="num">${e.carb}</td>
+      <td>${e.group}</td>
+      <td><button onclick="deleteFood('${e.id}')" class="danger">✕</button></td>
+    </tr>
+  `).join("");
+
+  $("#remainingBody").innerHTML = allProducts()
+    .slice()
+    .sort((a,b) => a.group.localeCompare(b.group,'uk') || a.name.localeCompare(b.name,'uk'))
+    .map(p => {
+      const gl = LIMITS[p.group];
+      const used = groupUsed[p.group] || 0;
+      const groupBudget = Math.max(0, gl.limit - used);
+      const byGroup = gl.unit === "fat_g"
+        ? (p.fat > 0 ? Math.floor(groupBudget / p.fat * 100) : 0)
+        : (p.kcal > 0 ? Math.floor(groupBudget / p.kcal * 100) : 0);
+      const byCal = p.kcal > 0 ? Math.floor(remain / p.kcal * 100) : 0;
+
+      return `<tr>
+        <td>${p.name}</td>
+        <td>${p.group}</td>
+        <td class="num">${Math.max(0, byGroup)}</td>
+        <td class="num">${Math.max(0, byCal)}</td>
+      </tr>`;
+    }).join("");
+}
+
+function refreshSteps(){
+  const cur = n(state.steps[currentDate], 0);
+  const goal = n(state.config.stepsGoal, 7000);
+  $("#stepsInput").value = state.steps[currentDate] ?? "";
+  $("#stepsStatus").textContent = cur === 0
+    ? "Ще немає кроків за цю дату."
+    : cur < goal
+      ? `😈 Погана дівчинка. Лише ${cur} кроків із ${goal}.`
+      : `🙂 Молодець. ${cur} кроків із ${goal}.`;
+
+  $("#stepsBody").innerHTML = Object.entries(state.steps)
+    .sort((a,b) => b[0].localeCompare(a[0]))
+    .map(([d,v]) => `<tr><td>${d}</td><td class="num">${v}</td></tr>`)
+    .join("");
+}
+
+function movingAvg(arr, w=7){
+  return arr.map((_, i) => {
+    const part = arr.slice(Math.max(0, i-w+1), i+1);
+    return part.reduce((a,b) => a+b, 0) / part.length;
+  });
+}
+
+function trendText(){
+  const data = state.weights.slice().sort((a,b) => a.date.localeCompare(b.date));
+  if(data.length < 5) return "Замало даних для висновку";
+  const vals = data.slice(-14).map(x => x.weight);
+  const av = movingAvg(vals, 7);
+  const delta = av[av.length - 1] - av[0];
+  if(delta <= -0.2 && delta >= -1.0) return "Йде плавне зниження";
+  if(delta > -0.2 && delta < 0.2) return "Плато";
+  if(delta < -1.0) return "Зниження занадто різке";
+  return "Є коливання, але тренд вниз";
+}
+
+function drawChart(){
+  const c = $("#weightChart");
+  const ctx = c.getContext("2d");
+  const rect = c.getBoundingClientRect();
+  if(rect.width > 0 && Math.abs(c.width - rect.width * devicePixelRatio) > 8){
+    c.width = rect.width * devicePixelRatio;
+    c.height = 300 * devicePixelRatio;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  }
+
+  const W = rect.width || 900, H = 300, pad = 34;
+  ctx.clearRect(0,0,W,H);
+
+  const data = state.weights.slice().sort((a,b) => a.date.localeCompare(b.date));
+  $("#weightTrend").textContent = trendText();
+
+  if(data.length < 2){
+    ctx.fillStyle = "#666";
+    ctx.fillText("Замало даних для графіка", 18, 40);
+    return;
+  }
+
+  const ys = data.map(x => x.weight);
+  const av = movingAvg(ys, 7);
+  let minY = Math.min(...ys, ...av) - 0.3;
+  let maxY = Math.max(...ys, ...av) + 0.3;
+
+  const X = i => pad + i * (W - 2*pad) / (data.length - 1);
+  const Y = v => H - pad - (v - minY) * (H - 2*pad) / (maxY - minY);
+
+  ctx.strokeStyle = "#e5e7eb";
+  for(let i=0;i<4;i++){
+    const yy = pad + i*(H-2*pad)/3;
+    ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(W-pad,yy); ctx.stroke();
+  }
+
+  ctx.fillStyle = "#666";
+  ctx.fillText(maxY.toFixed(1), 6, pad + 4);
+  ctx.fillText(minY.toFixed(1), 6, H - pad);
+
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ys.forEach((v,i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.stroke();
+
+  ctx.strokeStyle = "#2563eb";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  av.forEach((v,i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.stroke();
+}
+
+function refreshWeight(){
+  const rec = state.weights.find(x => x.date === currentDate);
+  $("#weightInput").value = rec ? rec.weight : "";
+
+  const items = state.weights.slice().sort((a,b) => b.date.localeCompare(a.date));
+  $("#weightBody").innerHTML = items.map(w => `<tr><td>${w.date}</td><td class="num">${w.weight}</td></tr>`).join("");
+
+  if(items.length){
+    const cur = items[0].weight;
+    const first = items[items.length - 1].weight;
+    const left = r1(cur - n(state.config.goalWeight, 60));
+    $("#weightSummary").textContent = `Поточна вага: ${cur} кг | Від старту: ${r1(cur - first)} кг | До цілі: ${left} кг`;
+  }else{
+    $("#weightSummary").textContent = "Ще немає записів ваги.";
+  }
+
+  drawChart();
+}
+
+function refreshSettings(){
+  const c = state.config;
+  $("#age").value = c.age;
+  $("#height").value = c.height;
+  $("#startWeight").value = c.startWeight;
+  $("#sex").value = c.sex;
+  $("#activity").value = c.activity;
+  $("#goalMode").value = c.goalMode;
+  $("#goalWeight").value = c.goalWeight;
+  $("#calorieTarget").value = c.calorieTarget;
+  $("#fatMin").value = c.fatMin;
+  $("#proteinMin").value = c.proteinMin;
+  $("#stepsGoal").value = c.stepsGoal;
+}
+
+function autoCalc(){
+  const age = n($("#age").value, 35);
+  const h = n($("#height").value, 165);
+  const w = n($("#startWeight").value, 70);
+  const sex = $("#sex").value;
+  const act = n($("#activity").value, 1.375);
+  const mode = $("#goalMode").value;
+
+  const bmr = 10*w + 6.25*h - 5*age + (sex === "male" ? 5 : -161);
+  const tdee = bmr * act;
+  const target = Math.max(1200, Math.round(mode === "lose" ? tdee - 400 : tdee));
+
+  $("#calorieTarget").value = target;
+  $("#fatMin").value = Math.max(45, Math.round(w * 0.8));
+  $("#proteinMin").value = Math.max(70, Math.round(w * 1.4));
+}
+
+function refreshProductTable(){
+  $("#productsBody").innerHTML = allProducts()
+    .slice()
+    .sort((a,b) => a.group.localeCompare(b.group,'uk') || a.name.localeCompare(b.name,'uk'))
+    .map(p => `<tr>
+      <td>${p.name}</td>
+      <td>${p.group}</td>
+      <td class="num">${p.kcal}</td>
+      <td class="num">${p.protein}</td>
+      <td class="num">${p.fat}</td>
+      <td class="num">${p.carb}</td>
+    </tr>`).join("");
+}
+
+function refreshAll(){
+  refreshHome();
+  refreshFood();
+  refreshSteps();
+  refreshWeight();
+  refreshSettings();
+  refreshProductTable();
+}
+
+async function init(){
+  await loadState();
+
+  $("#currentDate").value = currentDate;
+
+  $$(".tab-btn").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+  $("#currentDate").addEventListener("change", e => { currentDate = e.target.value; refreshAll(); });
+  $("#todayBtn").addEventListener("click", () => { currentDate = new Date().toISOString().slice(0,10); $("#currentDate").value = currentDate; refreshAll(); });
+  $("#refreshBtn").addEventListener("click", refreshAll);
+
+  $("#foodName").addEventListener("input", buildSuggestions);
+  document.addEventListener("click", e => {
+    if(!e.target.closest(".suggest-wrap")) $("#suggestions").style.display = "none";
+  });
+  $("#foodGrams").addEventListener("keydown", e => { if(e.key === "Enter") addFood(); });
+  $("#foodName").addEventListener("keydown", e => { if(e.key === "Enter") addFood(); });
+  $("#addFoodBtn").addEventListener("click", addFood);
+
+  $("#saveStepsBtn").addEventListener("click", () => {
+    state.steps[currentDate] = Math.max(0, parseInt($("#stepsInput").value || 0, 10));
+    saveState();
+    refreshSteps();
+  });
+  $("#deleteStepsBtn").addEventListener("click", () => {
+    delete state.steps[currentDate];
+    saveState();
+    refreshSteps();
+  });
+
+  $("#saveWeightBtn").addEventListener("click", () => {
+    const v = n($("#weightInput").value, NaN);
+    if(!Number.isFinite(v)) return alert("Введіть коректну вагу.");
+    state.weights = state.weights.filter(x => x.date !== currentDate);
+    state.weights.push({date: currentDate, weight: r1(v)});
+    saveState();
+    refreshWeight();
+  });
+  $("#deleteWeightBtn").addEventListener("click", () => {
+    state.weights = state.weights.filter(x => x.date !== currentDate);
+    saveState();
+    refreshWeight();
+  });
+
+  $("#autoCalcBtn").addEventListener("click", autoCalc);
+  $("#saveSettingsBtn").addEventListener("click", () => {
+    state.config = {
+      age: n($("#age").value, 35),
+      height: n($("#height").value, 165),
+      startWeight: n($("#startWeight").value, 70),
+      sex: $("#sex").value,
+      activity: n($("#activity").value, 1.375),
+      goalMode: $("#goalMode").value,
+      goalWeight: n($("#goalWeight").value, 60),
+      calorieTarget: n($("#calorieTarget").value, 1600),
+      fatMin: n($("#fatMin").value, 50),
+      proteinMin: n($("#proteinMin").value, 80),
+      stepsGoal: n($("#stepsGoal").value, 7000)
+    };
+    saveState();
+    refreshAll();
+    alert("Налаштування збережено.");
+  });
+
+  $("#openProductsBtn").addEventListener("click", () => $("#productsModalBg").style.display = "flex");
+  $("#closeProductsBtn").addEventListener("click", () => $("#productsModalBg").style.display = "none");
+  $("#productsModalBg").addEventListener("click", e => {
+    if(e.target.id === "productsModalBg") $("#productsModalBg").style.display = "none";
+  });
+
+  $("#openAddProductBtn").addEventListener("click", () => $("#addProductModalBg").style.display = "flex");
+  $("#closeAddProductBtn").addEventListener("click", () => $("#addProductModalBg").style.display = "none");
+  $("#addProductModalBg").addEventListener("click", e => {
+    if(e.target.id === "addProductModalBg") $("#addProductModalBg").style.display = "none";
+  });
+
+  $("#saveNewProductBtn").addEventListener("click", () => {
+    const p = {
+      name: $("#newName").value.trim(),
+      group: $("#newGroup").value,
+      kcal: n($("#newKcal").value, NaN),
+      protein: n($("#newProtein").value, NaN),
+      fat: n($("#newFat").value, NaN),
+      carb: n($("#newCarb").value, NaN)
+    };
+    if(!p.name || !Number.isFinite(p.kcal) || !Number.isFinite(p.protein) || !Number.isFinite(p.fat) || !Number.isFinite(p.carb)){
+      return alert("Заповніть усі поля коректно.");
+    }
+    state.custom_products.push(p);
+    products.push(p);
+    saveState();
+
+    $("#newName").value = "";
+    $("#newKcal").value = "";
+    $("#newProtein").value = "";
+    $("#newFat").value = "";
+    $("#newCarb").value = "";
+    $("#addProductModalBg").style.display = "none";
+    refreshAll();
+  });
+
+  $("#exportProductsBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(allProducts(), null, 2)], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "products.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  $("#importProductsBtn").addEventListener("click", () => $("#importProductsInput").click());
+  $("#importProductsInput").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      const arr = JSON.parse(await file.text());
+      if(!Array.isArray(arr)) throw new Error();
+      state.custom_products = [];
+      products = arr;
+      saveState();
+      refreshAll();
+      alert("Імпортовано.");
+    }catch{
+      alert("Не вдалося імпортувати products.json");
+    }
+    e.target.value = "";
+  });
+
+  window.addEventListener("resize", drawChart);
+  refreshAll();
+}
+
+init();
+</script>
+</body>
+</html>
